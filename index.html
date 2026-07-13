@@ -1,0 +1,1219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyTeX — the free, smart LaTeX editor</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>Σ</text></svg>">
+<style>
+:root{
+  --bg:#f7f5f0; --panel:#ffffff; --ink:#20242b; --muted:#6d7178; --border:#e3e0d8;
+  --accent:#0d7a5f; --accent-ink:#ffffff; --accent-soft:#e3f2ec;
+  --code:#f0eee7; --err:#c0392b; --warn:#a8720a; --tip:#2b6cb0; --ai:#6b46c1;
+  --shadow:0 8px 30px rgba(0,0,0,.10);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#14161a; --panel:#1d2026; --ink:#e8e6e1; --muted:#9a9891; --border:#2d313a;
+    --accent:#33b389; --accent-ink:#0c1310; --accent-soft:#1c2f28;
+    --code:#242830; --err:#e0705f; --warn:#d9a13c; --tip:#6ea8dd; --ai:#a586e8;
+    --shadow:0 8px 30px rgba(0,0,0,.45);
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:.45em .8em;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+input,textarea,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:.45em .6em}
+h1,h2,h3{margin:0}
+
+/* ── top bar ─────────────────────────────── */
+#topbar{display:flex;align-items:center;gap:1rem;padding:.6rem 1rem;border-bottom:1px solid var(--border);background:var(--panel);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:.6rem;margin-right:auto}
+.logo{font-size:1.5rem;background:var(--accent);color:var(--accent-ink);width:2.2rem;height:2.2rem;border-radius:10px;display:grid;place-items:center;font-weight:700}
+.brand h1{font-size:1.15rem}
+.brand .tag{font-size:.72rem;color:var(--muted);display:block}
+#topbar nav{display:flex;gap:.4rem;flex-wrap:wrap}
+button .chip{font-size:.62rem;background:var(--ai);color:#fff;border-radius:99px;padding:.1em .5em;vertical-align:middle;margin-left:.3em}
+#btn-ai{border-color:var(--ai)}
+
+/* ── main split ──────────────────────────── */
+main{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}
+@media(max-width:900px){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+#left,#right{display:flex;flex-direction:column;min-height:0;min-width:0}
+#left{border-right:1px solid var(--border)}
+.pane-head{display:flex;justify-content:space-between;align-items:center;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:.45rem .9rem;border-bottom:1px solid var(--border);background:var(--panel)}
+#editor{flex:1;width:100%;border:0;border-radius:0;resize:none;padding:1rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;line-height:1.55;background:transparent;outline:none;tab-size:2}
+#suggest{display:none;gap:.35rem;padding:.4rem .8rem;border-top:1px solid var(--border);background:var(--panel);overflow-x:auto;white-space:nowrap}
+#suggest.show{display:flex}
+#suggest button{font-family:ui-monospace,monospace;font-size:.78rem;padding:.25em .6em}
+#suggest button b{color:var(--accent)}
+#suggest .hint{color:var(--muted);font-size:.7rem;align-self:center;margin-left:auto}
+
+/* ── lint panel ──────────────────────────── */
+#lint{max-height:32%;display:flex;flex-direction:column;border-top:1px solid var(--border);background:var(--panel)}
+#lint-head{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:.45rem .9rem;border-bottom:1px solid var(--border)}
+#lint-head .ok{color:var(--accent)}
+#lint-list{margin:0;padding:0;list-style:none;overflow-y:auto}
+#lint-list li{padding:.5rem .9rem;border-bottom:1px solid var(--border);cursor:pointer;font-size:.83rem}
+#lint-list li:hover{background:var(--code)}
+#lint-list .where{color:var(--muted);font-size:.72rem;margin-right:.5em}
+#lint-list .sev{font-weight:700;margin-right:.4em}
+#lint-list .sev.error{color:var(--err)} #lint-list .sev.warn{color:var(--warn)} #lint-list .sev.tip{color:var(--tip)}
+#lint-list .why{display:block;color:var(--muted);font-size:.76rem;margin-top:.15rem}
+
+/* ── preview ─────────────────────────────── */
+#preview{flex:1;overflow-y:auto;padding:2rem clamp(1rem,5%,3.2rem);background:var(--bg)}
+#preview .sheet{background:var(--panel);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:clamp(1.2rem,4vw,3rem);font-family:Georgia,"Times New Roman",serif;font-size:1rem;line-height:1.65;counter-reset:sec;overflow-x:auto}
+.sheet h2{counter-increment:sec;counter-reset:subsec;font-size:1.3rem;margin:1.4em 0 .5em}
+.sheet h2::before{content:counter(sec) "  "}
+.sheet h3{counter-increment:subsec;font-size:1.1rem;margin:1.2em 0 .4em}
+.sheet h3::before{content:counter(sec) "." counter(subsec) "  "}
+.sheet h4{font-size:1rem;margin:1em 0 .3em}
+.sheet p{margin:.6em 0}
+.sheet .doc-title{text-align:center;margin-bottom:1.5em}
+.sheet .doc-title .t{font-size:1.55rem;font-weight:700}
+.sheet .doc-title .a,.sheet .doc-title .d{color:var(--muted);margin-top:.3em}
+.sheet .abstract{margin:1em 2em;font-size:.92em}
+.sheet .center{text-align:center}
+.sheet blockquote{margin:.8em 2em;color:var(--muted)}
+.sheet table{border-collapse:collapse;margin:.8em auto}
+.sheet td,.sheet th{border:1px solid var(--border);padding:.3em .8em}
+.sheet code{background:var(--code);border-radius:4px;padding:.05em .3em;font-size:.88em}
+.sheet a{color:var(--accent)}
+.sheet .img-stub{display:block;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:8px;padding:1.2em;margin:.8em 0;font-family:system-ui,sans-serif;font-size:.85em}
+.sheet hr{border:0;border-top:1px dashed var(--border);margin:1.5em 0}
+
+/* math */
+.math{white-space:nowrap}
+.math i{font-family:Georgia,serif;font-style:italic}
+.math-block{display:block;text-align:center;margin:.9em 0;font-size:1.08em;overflow-x:auto}
+.mfrac{display:inline-flex;flex-direction:column;vertical-align:-0.6em;text-align:center;margin:0 .12em;line-height:1.25}
+.mfrac>.num{border-bottom:1px solid currentColor;padding:0 .25em}
+.mfrac>.den{padding:0 .25em}
+.msqrt{display:inline-flex;align-items:stretch;margin:0 .1em}
+.msqrt>.rsign{align-self:flex-end}
+.msqrt>.rbody{border-top:1px solid currentColor;padding:0 .15em}
+.math sub,.math sup,.math-block sub,.math-block sup{font-size:.72em}
+.fname{margin:0 .1em}
+.mtext{font-style:normal}
+.munk{color:var(--err);font-family:ui-monospace,monospace;font-size:.85em}
+.mbar{border-top:1px solid currentColor}
+
+/* ── AI panel ────────────────────────────── */
+#ai-panel{position:fixed;top:0;right:0;bottom:0;width:min(420px,100vw);background:var(--panel);border-left:1px solid var(--border);box-shadow:var(--shadow);display:flex;flex-direction:column;z-index:40;transform:translateX(105%);transition:transform .25s ease}
+#ai-panel.open{transform:none}
+#ai-panel>header{display:flex;align-items:center;justify-content:space-between;padding:.8rem 1rem;border-bottom:1px solid var(--border)}
+#ai-panel>header h2{font-size:1rem;color:var(--ai)}
+#ai-body{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.9rem}
+#ai-setup p{font-size:.8rem;color:var(--muted);margin:.2rem 0 .6rem}
+#ai-setup .row{display:flex;gap:.4rem}
+#ai-setup input{flex:1}
+#ai-key-status{font-size:.75rem;color:var(--accent)}
+#ai-actions{display:flex;flex-direction:column;gap:.45rem}
+#ai-actions button{text-align:left}
+#ai-actions .gen{display:flex;flex-direction:column;gap:.4rem;border:1px solid var(--border);border-radius:8px;padding:.6rem}
+#ai-actions .gen textarea{min-height:3.2em;resize:vertical}
+#ai-out{background:var(--code);border-radius:8px;padding:.8rem;font-size:.8rem;white-space:pre-wrap;word-break:break-word;min-height:4em;max-height:40vh;overflow-y:auto;margin:0}
+#ai-out:empty::before{content:"AI output will appear here.";color:var(--muted)}
+#ai-insert-row{display:flex;gap:.4rem}
+#ai-insert-row[hidden]{display:none}
+#ai-panel footer{font-size:.68rem;color:var(--muted);padding:.6rem 1rem;border-top:1px solid var(--border)}
+#ai-error{color:var(--err);font-size:.78rem;white-space:pre-wrap}
+
+/* ── dialogs ─────────────────────────────── */
+dialog{border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);padding:0;max-width:min(680px,92vw);width:100%;max-height:85vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog>header{display:flex;justify-content:space-between;align-items:center;padding:.9rem 1.2rem;border-bottom:1px solid var(--border)}
+dialog>header h2{font-size:1.05rem}
+dialog .dlg-body{padding:1.1rem 1.2rem;overflow-y:auto;max-height:70vh}
+.close-x{border:0;background:none;font-size:1.3rem;line-height:1;padding:.1em .4em;color:var(--muted)}
+
+.tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.7rem}
+.tpl-grid button{display:flex;flex-direction:column;gap:.3rem;align-items:flex-start;padding:.8rem;text-align:left}
+.tpl-grid .t-icon{font-size:1.4rem}
+.tpl-grid small{color:var(--muted)}
+
+.sym-tabs{display:flex;gap:.35rem;flex-wrap:wrap;margin-bottom:.8rem}
+.sym-tabs button.active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.sym-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:.4rem}
+.sym-grid button{display:flex;flex-direction:column;align-items:center;padding:.45rem .2rem}
+.sym-grid .g{font-size:1.15rem;font-family:Georgia,serif}
+.sym-grid small{font-size:.6rem;color:var(--muted);font-family:ui-monospace,monospace;overflow:hidden;max-width:100%;text-overflow:ellipsis}
+
+.form-row{display:flex;gap:.8rem;align-items:center;margin-bottom:.7rem;flex-wrap:wrap}
+.form-row label{font-size:.85rem}
+.form-row input[type=number]{width:4.5em}
+pre.snippet{background:var(--code);border-radius:8px;padding:.7rem;font-size:.78rem;overflow-x:auto}
+
+#magic-in{width:100%;min-height:3em;resize:vertical}
+#magic-out{margin-top:.7rem}
+#magic-preview{margin-top:.5rem;font-size:1.15rem;text-align:center;min-height:1.6em}
+.magic-examples{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.6rem}
+.magic-examples button{font-size:.72rem;color:var(--muted)}
+
+/* pricing */
+.price-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem}
+.price-card{border:1px solid var(--border);border-radius:12px;padding:1rem;display:flex;flex-direction:column;gap:.5rem}
+.price-card.hot{border-color:var(--accent);background:var(--accent-soft)}
+.price-card .p{font-size:1.5rem;font-weight:700}
+.price-card .p small{font-size:.75rem;font-weight:400;color:var(--muted)}
+.price-card ul{margin:0;padding-left:1.1rem;font-size:.8rem;display:flex;flex-direction:column;gap:.25rem}
+.price-card .badge{align-self:flex-start;font-size:.65rem;background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:.15em .6em}
+.price-note{font-size:.78rem;color:var(--muted);margin-top:.9rem}
+
+.toast{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.55em 1.1em;border-radius:99px;font-size:.82rem;z-index:60;opacity:0;transition:opacity .2s}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<header id="topbar">
+  <div class="brand">
+    <span class="logo">Σ</span>
+    <div><h1>MyTeX</h1><span class="tag">Free LaTeX editor · smart without the AI tax</span></div>
+  </div>
+  <nav>
+    <button data-dialog="dlg-templates" title="Start from a ready-made document">📄 Templates</button>
+    <button data-dialog="dlg-table" title="Generate tables and matrices">▦ Tables</button>
+    <button data-dialog="dlg-symbols" title="Browse and insert symbols">Ω Symbols</button>
+    <button data-dialog="dlg-magic" title="Type plain English, get LaTeX math">✨ Magic Math</button>
+    <button id="btn-ai" title="Claude-powered assistant (bring your own key)">🤖 AI Assistant <span class="chip">PRO</span></button>
+    <button data-dialog="dlg-pricing">Pricing</button>
+    <button id="btn-download" title="Download your document as a .tex file">⬇ .tex</button>
+  </nav>
+</header>
+
+<main>
+  <section id="left">
+    <div class="pane-head"><span>Editor</span><span id="stats"></span></div>
+    <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div id="suggest"></div>
+    <div id="lint">
+      <div id="lint-head">Smart checks — <span id="lint-summary"></span></div>
+      <ul id="lint-list"></ul>
+    </div>
+  </section>
+  <section id="right">
+    <div class="pane-head"><span>Live preview</span><span>rendered locally · free forever</span></div>
+    <div id="preview"><div class="sheet" id="sheet"></div></div>
+  </section>
+</main>
+
+<aside id="ai-panel" aria-label="AI assistant">
+  <header><h2>🤖 MyTeX AI</h2><button class="close-x" id="ai-close">×</button></header>
+  <div id="ai-body">
+    <div id="ai-setup">
+      <p>Bring your own Anthropic API key. You pay Anthropic directly per use (typically a few cents per request) — MyTeX adds <b>no markup</b>. Your key never leaves this browser except to call the Anthropic API.</p>
+      <div class="row">
+        <input id="ai-key" type="password" placeholder="sk-ant-…">
+        <button id="ai-save-key">Save</button>
+      </div>
+      <span id="ai-key-status"></span>
+    </div>
+    <div id="ai-actions">
+      <button data-ai="fix">🔧 Fix my errors <small style="color:var(--muted)">— sends your document + linter findings</small></button>
+      <button data-ai="explain">💡 Explain selected LaTeX</button>
+      <button data-ai="polish">✍️ Polish selected writing</button>
+      <div class="gen">
+        <textarea id="ai-prompt" placeholder="Describe what you want, e.g. “a 3×3 rotation matrix about the z axis” or “a table comparing sorting algorithms”"></textarea>
+        <button data-ai="generate" class="primary">Generate LaTeX</button>
+      </div>
+    </div>
+    <div id="ai-error"></div>
+    <pre id="ai-out"></pre>
+    <div id="ai-insert-row" hidden>
+      <button id="ai-insert" class="primary">Insert at cursor</button>
+      <button id="ai-copy">Copy</button>
+    </div>
+  </div>
+  <footer>Powered by Claude (<code>claude-opus-4-8</code>). Anthropic API pricing: $5 per million input tokens, $25 per million output tokens — a typical “fix my errors” run costs a few cents.</footer>
+</aside>
+
+<dialog id="dlg-templates">
+  <header><h2>📄 Templates</h2><button class="close-x" data-close>×</button></header>
+  <div class="dlg-body"><div class="tpl-grid" id="tpl-grid"></div></div>
+</dialog>
+
+<dialog id="dlg-table">
+  <header><h2>▦ Table &amp; matrix generator</h2><button class="close-x" data-close>×</button></header>
+  <div class="dlg-body">
+    <div class="form-row">
+      <label>Type
+        <select id="tbl-type"><option value="table">Table (tabular)</option><option value="pmatrix">Matrix ( )</option><option value="bmatrix">Matrix [ ]</option><option value="vmatrix">Determinant | |</option></select>
+      </label>
+      <label>Rows <input type="number" id="tbl-rows" min="1" max="20" value="3"></label>
+      <label>Columns <input type="number" id="tbl-cols" min="1" max="12" value="3"></label>
+      <label id="tbl-header-wrap"><input type="checkbox" id="tbl-header" checked> Header row</label>
+    </div>
+    <pre class="snippet" id="tbl-preview"></pre>
+    <button class="primary" id="tbl-insert">Insert into document</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-symbols">
+  <header><h2>Ω Symbols</h2><button class="close-x" data-close>×</button></header>
+  <div class="dlg-body">
+    <div class="sym-tabs" id="sym-tabs"></div>
+    <div class="sym-grid" id="sym-grid"></div>
+  </div>
+</dialog>
+
+<dialog id="dlg-magic">
+  <header><h2>✨ Magic Math — English → LaTeX</h2><button class="close-x" data-close>×</button></header>
+  <div class="dlg-body">
+    <textarea id="magic-in" placeholder="e.g. the integral from 0 to infinity of e to the power of minus x squared"></textarea>
+    <div class="magic-examples" id="magic-examples"></div>
+    <pre class="snippet" id="magic-out"></pre>
+    <div id="magic-preview"></div>
+    <button class="primary" id="magic-insert">Insert into document</button>
+    <p style="font-size:.72rem;color:var(--muted)">100% rule-based — no AI, no network, free forever.</p>
+  </div>
+</dialog>
+
+<dialog id="dlg-pricing">
+  <header><h2>Pricing</h2><button class="close-x" data-close>×</button></header>
+  <div class="dlg-body">
+    <div class="price-grid">
+      <div class="price-card hot">
+        <span class="badge">FOR STUDENTS</span>
+        <h3>Free</h3>
+        <div class="p">$0 <small>forever</small></div>
+        <ul>
+          <li>Full editor + live preview</li>
+          <li>Smart checks with plain-English fixes</li>
+          <li>Autocomplete &amp; auto-close</li>
+          <li>✨ Magic Math (English → LaTeX)</li>
+          <li>Templates, tables, symbol picker</li>
+          <li>Works offline — nothing uploaded</li>
+          <li>No account, no ads, no limits</li>
+        </ul>
+      </div>
+      <div class="price-card">
+        <h3>AI · your key</h3>
+        <div class="p">$0 <small>from us</small></div>
+        <ul>
+          <li>All Free features</li>
+          <li>Claude-powered fix / explain / generate / polish</li>
+          <li>Pay Anthropic per use — typically pennies per request</li>
+          <li>No markup, no subscription</li>
+          <li>Key stays in your browser</li>
+        </ul>
+      </div>
+      <div class="price-card">
+        <h3>Pro <small style="font-weight:400;color:var(--muted)">(planned)</small></h3>
+        <div class="p">$3.99 <small>/ month</small></div>
+        <ul>
+          <li>Hosted AI — no key needed</li>
+          <li>Cloud sync &amp; sharing</li>
+          <li>PDF compilation in the cloud</li>
+          <li>Priority support</li>
+        </ul>
+      </div>
+    </div>
+    <p class="price-note">Other cloud LaTeX editors charge roughly $9–21/month for their paid tiers. MyTeX keeps the entire core free forever — the “smart” features are clever rules, not rented GPUs — and the AI tier costs pennies because you pay the model provider directly.</p>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* ═══════════════════════════ MyTeX ═══════════════════════════
+   A free, single-file LaTeX editor.
+   Free tier  : every "smart" feature below is rule-based — no AI,
+                no server, no cost — so it can stay free forever.
+   AI tier    : optional Claude integration, bring-your-own-key.
+   ══════════════════════════════════════════════════════════════ */
+
+const $=(s,r)=>(r||document).querySelector(s);
+const $$=(s,r)=>Array.from((r||document).querySelectorAll(s));
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+/* ── symbol tables (shared by picker + math renderer) ── */
+const SYMBOLS={
+ 'Greek':[['alpha','α'],['beta','β'],['gamma','γ'],['delta','δ'],['epsilon','ε'],['zeta','ζ'],['eta','η'],['theta','θ'],['iota','ι'],['kappa','κ'],['lambda','λ'],['mu','μ'],['nu','ν'],['xi','ξ'],['pi','π'],['rho','ρ'],['sigma','σ'],['tau','τ'],['upsilon','υ'],['phi','φ'],['chi','χ'],['psi','ψ'],['omega','ω'],['Gamma','Γ'],['Delta','Δ'],['Theta','Θ'],['Lambda','Λ'],['Xi','Ξ'],['Pi','Π'],['Sigma','Σ'],['Phi','Φ'],['Psi','Ψ'],['Omega','Ω']],
+ 'Operators':[['times','×'],['div','÷'],['pm','±'],['mp','∓'],['cdot','·'],['ast','∗'],['star','⋆'],['circ','∘'],['bullet','•'],['oplus','⊕'],['ominus','⊖'],['otimes','⊗'],['sqrt{}','√']],
+ 'Relations':[['leq','≤'],['geq','≥'],['neq','≠'],['approx','≈'],['equiv','≡'],['sim','∼'],['simeq','≃'],['cong','≅'],['propto','∝'],['ll','≪'],['gg','≫'],['prec','≺'],['succ','≻']],
+ 'Calculus':[['int','∫'],['iint','∬'],['oint','∮'],['sum','∑'],['prod','∏'],['partial','∂'],['nabla','∇'],['infty','∞'],['lim','lim'],['mathrm{d}x','dx'],['prime','′']],
+ 'Arrows':[['rightarrow','→'],['leftarrow','←'],['leftrightarrow','↔'],['Rightarrow','⇒'],['Leftarrow','⇐'],['Leftrightarrow','⇔'],['mapsto','↦'],['uparrow','↑'],['downarrow','↓'],['to','→']],
+ 'Sets & logic':[['in','∈'],['notin','∉'],['subset','⊂'],['subseteq','⊆'],['supset','⊃'],['supseteq','⊇'],['cup','∪'],['cap','∩'],['emptyset','∅'],['setminus','∖'],['forall','∀'],['exists','∃'],['neg','¬'],['land','∧'],['lor','∨'],['mathbb{R}','ℝ'],['mathbb{N}','ℕ'],['mathbb{Z}','ℤ'],['mathbb{Q}','ℚ'],['mathbb{C}','ℂ']],
+ 'Misc':[['angle','∠'],['perp','⊥'],['parallel','∥'],['degree','°'],['hbar','ℏ'],['ell','ℓ'],['aleph','ℵ'],['dots','…'],['cdots','⋯'],['langle','⟨'],['rangle','⟩'],['lceil','⌈'],['rceil','⌉'],['lfloor','⌊'],['rfloor','⌋'],['checkmark','✓']]
+};
+/* command → glyph map for the math renderer */
+const MSYM={};
+for(const cat of Object.values(SYMBOLS))for(const [c,g] of cat){if(!c.includes('{'))MSYM[c]=g;}
+Object.assign(MSYM,{le:'≤',ge:'≥',ne:'≠',varepsilon:'ε',vartheta:'ϑ',varphi:'φ',varnothing:'∅',wedge:'∧',vee:'∨',lnot:'¬',ldots:'…',Upsilon:'Υ',Re:'ℜ',Im:'ℑ',mid:'∣',iff:'⇔',implies:'⇒',quad:' ',qquad:'  ',',':' ',';':' ',':':' ','!':'','{':'{','}':'}','%':'%','&':'&','#':'#','_':'_','$':'$',' ':' ','|':'‖'});
+const MFN=['sin','cos','tan','csc','sec','cot','arcsin','arccos','arctan','sinh','cosh','tanh','coth','log','ln','lg','exp','det','dim','ker','gcd','min','max','arg','deg','sup','inf','mod','Pr'];
+const BLACKBOARD={R:'ℝ',N:'ℕ',Z:'ℤ',Q:'ℚ',C:'ℂ',P:'ℙ',E:'𝔼',H:'ℍ'};
+/* commands only valid in math mode — used by the linter */
+const MATH_ONLY=['frac','int','sum','prod','lim','infty','alpha','beta','gamma','delta','theta','lambda','sigma','omega','pi','leq','geq','neq','approx','cdot','partial','nabla','mathbb','vec','hat'];
+
+/* ── autocomplete database ── */
+const COMMANDS=[
+ {c:'\\frac{}{}',d:'fraction',k:6},{c:'\\sqrt{}',d:'square root',k:6},{c:'\\sum_{}^{}',d:'sum',k:6},
+ {c:'\\int_{}^{}',d:'integral',k:6},{c:'\\lim_{ \\to }',d:'limit',k:6},{c:'\\prod_{}^{}',d:'product',k:7},
+ {c:'\\section{}',d:'section heading',k:9},{c:'\\subsection{}',d:'sub-heading',k:12},{c:'\\subsubsection{}',d:'sub-sub-heading',k:15},
+ {c:'\\textbf{}',d:'bold',k:8},{c:'\\textit{}',d:'italic',k:8},{c:'\\underline{}',d:'underline',k:11},{c:'\\emph{}',d:'emphasis',k:6},{c:'\\texttt{}',d:'monospace',k:8},
+ {c:'\\begin{itemize}\n  \\item \n\\end{itemize}',d:'bullet list',k:23},{c:'\\begin{enumerate}\n  \\item \n\\end{enumerate}',d:'numbered list',k:25},
+ {c:'\\begin{equation}\n  \n\\end{equation}',d:'numbered equation',k:19},{c:'\\begin{align}\n  \n\\end{align}',d:'aligned equations',k:16},
+ {c:'\\begin{tabular}{ccc}\n   &  & \\\\\n\\end{tabular}',d:'table',k:21},{c:'\\begin{center}\n  \n\\end{center}',d:'centered block',k:17},
+ {c:'\\item ',d:'list item',k:6},{c:'\\label{}',d:'label for \\ref',k:7},{c:'\\ref{}',d:'cross-reference',k:5},{c:'\\cite{}',d:'citation',k:6},
+ {c:'\\footnote{}',d:'footnote',k:10},{c:'\\includegraphics[width=\\linewidth]{}',d:'image',k:35},
+ {c:'\\title{}',d:'document title',k:7},{c:'\\author{}',d:'author',k:8},{c:'\\date{\\today}',d:'date',k:13},{c:'\\maketitle',d:'render title',k:10},
+ {c:'\\vec{}',d:'vector arrow',k:5},{c:'\\hat{}',d:'hat accent',k:5},{c:'\\bar{}',d:'bar accent',k:5},{c:'\\overline{}',d:'overline',k:10},
+ {c:'\\mathbb{}',d:'blackboard bold',k:8},{c:'\\text{}',d:'text in math',k:6},{c:'\\left(',d:'auto-size (',k:6},{c:'\\right)',d:'auto-size )',k:7},
+ {c:'\\usepackage{}',d:'load package',k:12},{c:'\\newpage',d:'page break',k:8},{c:'\\noindent',d:'no indent',k:9},
+ {c:'\\alpha',d:'α',k:6},{c:'\\beta',d:'β',k:5},{c:'\\gamma',d:'γ',k:6},{c:'\\delta',d:'δ',k:6},{c:'\\theta',d:'θ',k:6},{c:'\\lambda',d:'λ',k:7},{c:'\\pi',d:'π',k:3},{c:'\\sigma',d:'σ',k:6},{c:'\\omega',d:'ω',k:6},{c:'\\mu',d:'μ',k:3},{c:'\\phi',d:'φ',k:4},{c:'\\epsilon',d:'ε',k:8},
+ {c:'\\infty',d:'∞',k:6},{c:'\\partial',d:'∂',k:8},{c:'\\times',d:'×',k:6},{c:'\\cdot',d:'·',k:5},{c:'\\pm',d:'±',k:3},{c:'\\leq',d:'≤',k:4},{c:'\\geq',d:'≥',k:4},{c:'\\neq',d:'≠',k:4},{c:'\\approx',d:'≈',k:7},{c:'\\rightarrow',d:'→',k:11},{c:'\\in',d:'∈',k:3},{c:'\\subset',d:'⊂',k:7},{c:'\\cup',d:'∪',k:4},{c:'\\cap',d:'∩',k:4},{c:'\\forall',d:'∀',k:7},{c:'\\exists',d:'∃',k:7}
+];
+
+/* ── templates ── */
+const TPL={};
+TPL['Blank article']={icon:'📃',desc:'Minimal starting point',body:String.raw`\documentclass{article}
+\title{Title}
+\author{Your Name}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+Start writing here.
+
+\end{document}`};
+TPL['Homework']={icon:'📝',desc:'Problem sets with numbered answers',body:String.raw`\documentclass{article}
+\title{Homework 1 --- MATH 201}
+\author{Your Name}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Problem 1}
+Show that for all $n \geq 1$:
+\[ \sum_{i=1}^{n} i = \frac{n(n+1)}{2} \]
+
+\textbf{Solution.} We proceed by induction on $n$.
+
+\begin{itemize}
+  \item \textbf{Base case:} $n = 1$ gives $1 = \frac{1 \cdot 2}{2}$. \checkmark
+  \item \textbf{Inductive step:} Assume the claim for $n$. Then
+  \[ \sum_{i=1}^{n+1} i = \frac{n(n+1)}{2} + (n+1) = \frac{(n+1)(n+2)}{2} \]
+\end{itemize}
+
+\section{Problem 2}
+Evaluate $\int_{0}^{1} x^2 \, dx$.
+
+\textbf{Solution.}
+\[ \int_{0}^{1} x^2 \, dx = \frac{x^3}{3} \Big|_0^1 = \frac{1}{3} \]
+
+\end{document}`};
+TPL['Lab report']={icon:'🔬',desc:'Abstract, method, results, conclusion',body:String.raw`\documentclass{article}
+\title{Lab Report: Measuring $g$ with a Pendulum}
+\author{Your Name \\ Partner: Their Name}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We measured the local acceleration due to gravity using a simple pendulum,
+obtaining $g = 9.79 \pm 0.05 \, \text{m/s}^2$, consistent with the accepted value.
+\end{abstract}
+
+\section{Introduction}
+For small oscillations, the period of a simple pendulum of length $L$ is
+\begin{equation}
+  T = 2\pi \sqrt{\frac{L}{g}}
+\end{equation}
+
+\section{Method}
+\begin{enumerate}
+  \item Measure the pendulum length $L$ from pivot to bob centre.
+  \item Time $N = 20$ oscillations and compute $T$.
+  \item Repeat for five lengths.
+\end{enumerate}
+
+\section{Results}
+\begin{center}
+\begin{tabular}{ccc}
+  $L$ (m) & $T$ (s) & $g$ (m/s$^2$) \\
+  \hline
+  0.50 & 1.42 & 9.78 \\
+  0.75 & 1.74 & 9.77 \\
+  1.00 & 2.01 & 9.81 \\
+\end{tabular}
+\end{center}
+
+\section{Conclusion}
+Our measurement agrees with the accepted $g = 9.81 \, \text{m/s}^2$ within uncertainty.
+
+\end{document}`};
+TPL['Essay']={icon:'✒️',desc:'Humanities paper with citations',body:String.raw`\documentclass{article}
+\title{Essay Title}
+\author{Your Name}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+Open with your thesis statement. A strong introduction tells the reader
+exactly what you will argue and why it matters \cite{author2020}.
+
+\section{Argument}
+Each paragraph should advance one idea. Quote sparingly:
+\begin{quote}
+  "A relevant quotation that supports the argument."
+\end{quote}
+
+\section{Conclusion}
+Restate the thesis in light of the evidence presented.
+
+\end{document}`};
+TPL['Résumé']={icon:'💼',desc:'Clean one-page CV',body:String.raw`\documentclass{article}
+\begin{document}
+
+\begin{center}
+{\LARGE \textbf{Your Name}} \\
+city, country \quad $\cdot$ \quad you@email.com \quad $\cdot$ \quad (555) 123-4567
+\end{center}
+
+\section*{Education}
+\textbf{Your University} --- B.S. in Your Major \hfill 2023--2027 \\
+GPA: 3.9/4.0. Relevant coursework: algorithms, linear algebra, statistics.
+
+\section*{Experience}
+\textbf{Company} --- Software Intern \hfill Summer 2026
+\begin{itemize}
+  \item Built a thing that improved a metric by a percentage.
+  \item Collaborated with a team of $n$ people.
+\end{itemize}
+
+\section*{Skills}
+Python, JavaScript, \LaTeX, Git.
+
+\end{document}`};
+
+/* ── default document ── */
+const DEFAULT_DOC=String.raw`\documentclass{article}
+\title{Welcome to MyTeX}
+\author{The free LaTeX editor}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Everything here is free}
+Type on the left, see it rendered instantly on the right. Nothing is
+uploaded --- your document lives in \textbf{your} browser.
+
+\section{It feels smart, but it's not AI}
+The magic below is pure rules and clever parsing, which is why it costs
+nothing and always will:
+\begin{itemize}
+  \item Type \texttt{\textbackslash fr} and watch the autocomplete bar.
+  \item Break something (delete a brace!) and the smart checker explains
+        the fix in plain English.
+  \item Try \emph{Magic Math}: type "the integral from 0 to infinity of
+        e to the power of minus x squared" and get real LaTeX.
+\end{itemize}
+
+\section{Math preview}
+Inline math like $e^{i\pi} + 1 = 0$ just works, and so do display equations:
+\[ \int_{0}^{\infty} e^{-x^2} \, dx = \frac{\sqrt{\pi}}{2} \]
+\begin{equation}
+  \sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}
+\end{equation}
+
+\section{When you want real AI}
+The \textbf{AI Assistant} button connects to Claude with your own API key
+--- you pay pennies per request, we add no markup. Everything else works
+without it, forever.
+
+\end{document}`;
+
+/* ═══════════ math renderer (rule-based, no dependencies) ═══════════ */
+function renderMathHTML(src){
+  let i=0;
+  function nodes(stop){
+    const out=[];
+    while(i<src.length){
+      const ch=src[i];
+      if(stop&&ch===stop){i++;return out;}
+      if(ch==='}'){i++;return out;}
+      if(ch==='{'){i++;out.push({t:'grp',b:nodes('}')});continue;}
+      if(ch==='\\'){
+        i++;
+        const m=/^[a-zA-Z]+/.exec(src.slice(i));
+        if(m){
+          const name=m[0];i+=name.length;
+          if(name==='frac'||name==='dfrac'||name==='tfrac'){out.push({t:'frac',num:arg(),den:arg()});}
+          else if(name==='sqrt'){
+            let idx=null;
+            if(src[i]==='['){const j=src.indexOf(']',i);if(j>=0){idx=src.slice(i+1,j);i=j+1;}}
+            out.push({t:'sqrt',b:arg(),idx});
+          }
+          else if(name==='text'||name==='mathrm'||name==='textrm'||name==='operatorname'||name==='textbf'){out.push({t:'txt',v:flat(arg())});}
+          else if(name==='mathbb'){const v=flat(arg());out.push({t:'txt',v:v.split('').map(c=>BLACKBOARD[c]||c).join('')});}
+          else if(name==='vec'){out.push({t:'acc',b:arg(),a:'⃗'});}
+          else if(name==='hat'){out.push({t:'acc',b:arg(),a:'̂'});}
+          else if(name==='tilde'){out.push({t:'acc',b:arg(),a:'̃'});}
+          else if(name==='dot'){out.push({t:'acc',b:arg(),a:'̇'});}
+          else if(name==='bar'||name==='overline'){out.push({t:'bar',b:arg()});}
+          else if(name==='mathbf'||name==='boldsymbol'){out.push({t:'bold',b:arg()});}
+          else if(name==='left'||name==='right'||name==='big'||name==='Big'||name==='bigg'||name==='Bigg'){
+            if(src[i]==='\\'){i++;const mm=/^[a-zA-Z]+/.exec(src.slice(i));if(mm){i+=mm[0].length;if(MSYM[mm[0]])out.push({t:'sym',v:MSYM[mm[0]]});}}
+            else{const d=src[i];i++;if(d&&d!=='.')out.push({t:'ch',v:d});}
+          }
+          else if(name==='begin'||name==='end'){arg();/* nested env markers: swallow name */}
+          else if(MSYM[name]!==undefined){out.push({t:'sym',v:MSYM[name]});}
+          else if(MFN.includes(name)){out.push({t:'fn',v:name});}
+          else{out.push({t:'unk',v:name});}
+        }else{
+          const c=src[i]||'';i++;
+          if(c==='\\'){out.push({t:'br'});}
+          else if(MSYM[c]!==undefined){out.push({t:'ch',v:MSYM[c]});}
+          else out.push({t:'ch',v:c});
+        }
+        continue;
+      }
+      if(ch==='^'||ch==='_'){
+        i++;const a=arg();
+        const prev=out.length?out[out.length-1]:null;
+        if(prev&&prev.t!=='br'){if(ch==='^')prev.sup=a;else prev.sub=a;}
+        else out.push(ch==='^'?{t:'grp',b:[],sup:a}:{t:'grp',b:[],sub:a});
+        continue;
+      }
+      i++;
+      if(ch==='&'){out.push({t:'ch',v:' '});continue;}
+      if(ch==='\n'||ch==='\r'||ch==='\t'){out.push({t:'ch',v:' '});continue;}
+      if(ch==='-'){out.push({t:'ch',v:'−'});continue;}
+      out.push({t:'ch',v:ch});
+    }
+    return out;
+  }
+  function arg(){
+    while(src[i]===' ')i++;
+    if(src[i]==='{'){i++;return nodes('}');}
+    if(src[i]==='\\'){
+      i++;const m=/^[a-zA-Z]+/.exec(src.slice(i));
+      if(m){i+=m[0].length;const nm=m[0];
+        if(MSYM[nm]!==undefined)return[{t:'sym',v:MSYM[nm]}];
+        if(MFN.includes(nm))return[{t:'fn',v:nm}];
+        return[{t:'unk',v:nm}];}
+      const c=src[i]||'';i++;return[{t:'ch',v:c}];
+    }
+    const c=src[i]||'';i++;return[{t:'ch',v:c}];
+  }
+  function flat(list){return list.map(n=>n.t==='grp'?flat(n.b):(n.v||'')).join('');}
+  function rn(list){return list.map(one).join('');}
+  function one(n){
+    let core='';
+    switch(n.t){
+      case 'grp':core=rn(n.b);break;
+      case 'ch':core=/^[a-zA-Z]$/.test(n.v)?'<i>'+esc(n.v)+'</i>':esc(n.v);break;
+      case 'sym':core=esc(n.v);break;
+      case 'fn':core='<span class="fname">'+esc(n.v)+'</span>';break;
+      case 'txt':core='<span class="mtext">'+esc(n.v)+'</span>';break;
+      case 'frac':core='<span class="mfrac"><span class="num">'+rn(n.num)+'</span><span class="den">'+rn(n.den)+'</span></span>';break;
+      case 'sqrt':core='<span class="msqrt">'+(n.idx?'<sup>'+esc(n.idx)+'</sup>':'')+'<span class="rsign">√</span><span class="rbody">'+rn(n.b)+'</span></span>';break;
+      case 'acc':core=rn(n.b)+n.a;break;
+      case 'bar':core='<span class="mbar">'+rn(n.b)+'</span>';break;
+      case 'bold':core='<b>'+rn(n.b)+'</b>';break;
+      case 'br':core='<br>';break;
+      case 'unk':core='<span class="munk" title="unknown command">\\'+esc(n.v)+'</span>';break;
+    }
+    if(n.sub)core+='<sub>'+rn(n.sub)+'</sub>';
+    if(n.sup)core+='<sup>'+rn(n.sup)+'</sup>';
+    return core;
+  }
+  try{return rn(nodes(null));}catch(e){return '<span class="munk">'+esc(src)+'</span>';}
+}
+
+/* ═══════════ document renderer ═══════════ */
+function renderDocument(raw){
+  let src=raw.replace(/(^|[^\\])%[^\n]*/g,'$1');
+  const meta={};
+  for(const k of ['title','author','date']){
+    const m=src.match(new RegExp('\\\\'+k+'\\{([^}]*)\\}'));
+    meta[k]=m?esc(m[1]).replace(/\\\\/g,' — ').replace(/\\today/g,new Date().toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'})):null;
+  }
+  const bm=src.match(/\\begin\{document\}([\s\S]*?)(\\end\{document\}|$)/);
+  let body=bm?bm[1]:src;
+
+  const math=[];
+  const stash=h=>{math.push(h);return '\u0001'+(math.length-1)+'\u0001';};
+  const mBlock=m=>stash('<span class="math-block">'+renderMathHTML(m)+'</span>');
+  body=body.replace(/\\\[([\s\S]*?)\\\]/g,(_,m)=>mBlock(m));
+  body=body.replace(/\$\$([\s\S]*?)\$\$/g,(_,m)=>mBlock(m));
+  body=body.replace(/\\begin\{(equation\*?|align\*?|gather\*?|multline\*?|eqnarray\*?)\}([\s\S]*?)\\end\{\1\}/g,(_,e,m)=>mBlock(m));
+  body=body.replace(/\\begin\{(pmatrix|bmatrix|vmatrix|matrix)\}([\s\S]*?)\\end\{\1\}/g,(_,e,m)=>stash(renderMatrix(e,m)));
+  body=body.replace(/\$([^$\n]+)\$/g,(_,m)=>stash('<span class="math">'+renderMathHTML(m)+'</span>'));
+
+  body=esc(body);
+
+  body=body.replace(/\\begin\{tabular\}\{[^}]*\}([\s\S]*?)\\end\{tabular\}/g,(_,t)=>renderTabular(t));
+  const items=c=>c.split(/\\item\b/).slice(1).map(x=>'<li>'+x.trim()+'</li>').join('');
+  for(let k=0;k<3;k++){
+    body=body.replace(/\\begin\{itemize\}([\s\S]*?)\\end\{itemize\}/g,(_,c)=>'<ul>'+items(c)+'</ul>');
+    body=body.replace(/\\begin\{enumerate\}([\s\S]*?)\\end\{enumerate\}/g,(_,c)=>'<ol>'+items(c)+'</ol>');
+  }
+  body=body.replace(/\\begin\{center\}([\s\S]*?)\\end\{center\}/g,'<div class="center">$1</div>');
+  body=body.replace(/\\begin\{abstract\}([\s\S]*?)\\end\{abstract\}/g,'<div class="abstract"><b>Abstract. </b>$1</div>');
+  body=body.replace(/\\begin\{(quote|quotation)\}([\s\S]*?)\\end\{\1\}/g,'<blockquote>$2</blockquote>');
+  body=body.replace(/\\begin\{figure\}(\[[^\]]*\])?([\s\S]*?)\\end\{figure\}/g,'<div class="center">$2</div>');
+
+  body=body.replace(/\\maketitle/g,()=>{
+    let h='<div class="doc-title">';
+    if(meta.title)h+='<div class="t">'+meta.title+'</div>';
+    if(meta.author)h+='<div class="a">'+meta.author+'</div>';
+    if(meta.date)h+='<div class="d">'+meta.date+'</div>';
+    return h+'</div>';
+  });
+  body=body.replace(/\\section\*?\{([^}]*)\}/g,'<h2>$1</h2>');
+  body=body.replace(/\\subsection\*?\{([^}]*)\}/g,'<h3>$1</h3>');
+  body=body.replace(/\\subsubsection\*?\{([^}]*)\}/g,'<h4>$1</h4>');
+  body=body.replace(/\\(?:chapter)\*?\{([^}]*)\}/g,'<h2>$1</h2>');
+
+  body=body.replace(/\\textbf\{([^{}]*)\}/g,'<b>$1</b>');
+  body=body.replace(/\\textit\{([^{}]*)\}/g,'<i>$1</i>');
+  body=body.replace(/\\emph\{([^{}]*)\}/g,'<i>$1</i>');
+  body=body.replace(/\\underline\{([^{}]*)\}/g,'<u>$1</u>');
+  body=body.replace(/\\texttt\{([^{}]*)\}/g,'<code>$1</code>');
+  body=body.replace(/\\footnote\{([^{}]*)\}/g,' <small>($1)</small>');
+  body=body.replace(/\\caption\{([^{}]*)\}/g,'<div class="center"><small><i>$1</i></small></div>');
+  body=body.replace(/\\includegraphics(\[[^\]]*\])?\{([^}]*)\}/g,'<span class="img-stub">🖼 image: $2</span>');
+  body=body.replace(/\\href\{([^}]*)\}\{([^}]*)\}/g,'<a href="$1" target="_blank" rel="noopener">$2</a>');
+  body=body.replace(/\\url\{([^}]*)\}/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
+  body=body.replace(/\\ref\{([^}]*)\}/g,'<span title="$1">(ref)</span>');
+  body=body.replace(/\\cite\{([^}]*)\}/g,'[$1]');
+  body=body.replace(/\\label\{[^}]*\}/g,'');
+  body=body.replace(/\\LaTeX(\{\})?/g,'L<sup style="font-size:.7em">A</sup>T<sub style="font-size:.8em">E</sub>X');
+  body=body.replace(/\\TeX(\{\})?/g,'T<sub style="font-size:.8em">E</sub>X');
+  body=body.replace(/\\ldots|\\dots/g,'…');
+  body=body.replace(/\\textbackslash\s?/g,'&#92;');
+  body=body.replace(/---/g,'—').replace(/--/g,'–');
+  body=body.replace(/\\today/g,new Date().toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}));
+  body=body.replace(/\\(newpage|clearpage|pagebreak)\b/g,'<hr>');
+  body=body.replace(/\\(hline|noindent|centering|bigskip|medskip|smallskip|hfill|newline|par|indent|LARGE|Large|large|small|tiny|normalsize|itshape|bfseries)\b/g,'');
+  body=body.replace(/\\\\(\[[^\]]*\])?/g,'<br>');
+  body=body.replace(/\\item\b/g,'• ');
+  body=body.replace(/\\(quad|qquad)\b/g,'&emsp;');
+  body=body.replace(/``|''/g,'"');
+  /* strip whatever commands remain, keeping their braced argument */
+  for(let k=0;k<3;k++)body=body.replace(/\\[a-zA-Z]+\*?(\[[^\]]*\])?\{([^{}]*)\}/g,'$2');
+  body=body.replace(/\\[a-zA-Z]+\*?/g,'');
+  body=body.replace(/\\([{}%&$_#~])/g,'$1');
+  body=body.replace(/[{}]/g,'');
+
+  const parts=body.split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean);
+  let html=parts.map(p=>/^<(h\d|ul|ol|div|blockquote|table|hr)/.test(p)?p:'<p>'+p+'</p>').join('\n');
+  html=html.replace(/\u0001(\d+)\u0001/g,(_,n)=>math[+n]);
+  return html||'<p style="color:var(--muted)">Start typing on the left…</p>';
+}
+function renderTabular(t){
+  const rows=t.replace(/\\hline/g,'').split(/\\\\/).map(r=>r.trim()).filter(Boolean);
+  return '<table>'+rows.map(r=>'<tr>'+r.split(/&amp;/).map(c=>'<td>'+c.trim()+'</td>').join('')+'</tr>').join('')+'</table>';
+}
+function renderMatrix(kind,m){
+  const d={pmatrix:['(',')'],bmatrix:['[',']'],vmatrix:['|','|'],matrix:['','']}[kind]||['',''];
+  const rows=m.trim().split(/\\\\/).map(r=>r.trim()).filter(Boolean);
+  const tbl='<table style="border-collapse:collapse;display:inline-table;vertical-align:middle">'+
+    rows.map(r=>'<tr>'+r.split('&').map(c=>'<td style="border:0;padding:.1em .4em;text-align:center">'+renderMathHTML(c.trim())+'</td>').join('')+'</tr>').join('')+'</table>';
+  return '<span class="math" style="display:inline-flex;align-items:center;gap:.1em"><span style="font-size:1.6em">'+esc(d[0])+'</span>'+tbl+'<span style="font-size:1.6em">'+esc(d[1])+'</span></span>';
+}
+
+/* ═══════════ smart checker (linter) — plain-English, rule-based ═══════════ */
+function lintDocument(src){
+  const issues=[];
+  const lineOf=idx=>src.slice(0,idx).split('\n').length;
+  const add=(idx,sev,msg,why)=>issues.push({line:idx==null?null:lineOf(idx),idx,sev,msg,why});
+
+  /* comment mask so we don't lint commented-out code */
+  let code=src.replace(/(^|[^\\])%[^\n]*/g,(m,p)=>p+'%'+' '.repeat(m.length-p.length-1));
+
+  /* 1 ─ brace balance */
+  {
+    const stack=[];
+    for(let i=0;i<code.length;i++){
+      const c=code[i];
+      if(c==='\\'){i++;continue;}
+      if(c==='{')stack.push(i);
+      else if(c==='}'){
+        if(!stack.length){add(i,'error','Extra closing brace }','This } has no matching {. Delete it, or add the missing opening brace before it.');}
+        else stack.pop();
+      }
+    }
+    for(const i of stack)add(i,'error','Unclosed brace {','Every { needs a matching }. LaTeX will fail to compile until this group is closed.');
+  }
+
+  /* 2 ─ math-mode regions + $ pairing */
+  const mathRanges=[];
+  {
+    let tmp=code;
+    const mark=(re)=>{let m;while((m=re.exec(tmp))){mathRanges.push([m.index,m.index+m[0].length]);}};
+    mark(/\\\[[\s\S]*?\\\]/g);
+    mark(/\$\$[\s\S]*?\$\$/g);
+    mark(/\\begin\{(equation\*?|align\*?|gather\*?|pmatrix|bmatrix|vmatrix|matrix|eqnarray\*?|multline\*?)\}[\s\S]*?\\end\{\1\}/g);
+    /* single $: pair them up */
+    const noBlock=tmp.replace(/\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$/g,m=>' '.repeat(m.length));
+    const dollars=[];
+    for(let i=0;i<noBlock.length;i++){
+      if(noBlock[i]==='$'&&noBlock[i-1]!=='\\')dollars.push(i);
+    }
+    for(let k=0;k+1<dollars.length;k+=2)mathRanges.push([dollars[k],dollars[k+1]+1]);
+    if(dollars.length%2===1){
+      add(dollars[dollars.length-1],'error','Unmatched $ (math mode never closed)','Math mode opens and closes with $. Add the missing $, or write \\$ if you meant a literal dollar sign.');
+    }
+  }
+  const inMath=i=>mathRanges.some(([a,b])=>i>=a&&i<b);
+
+  /* 3 ─ \begin/\end environment matching */
+  {
+    const stack=[];const re=/\\(begin|end)\{([^}]*)\}/g;let m;
+    while((m=re.exec(code))){
+      if(m[1]==='begin')stack.push({env:m[2],idx:m.index});
+      else{
+        const top=stack.pop();
+        if(!top)add(m.index,'error','\\end{'+m[2]+'} without a matching \\begin','Every \\end needs a \\begin of the same environment above it.');
+        else if(top.env!==m[2]){
+          add(m.index,'error','Environment mismatch: \\begin{'+top.env+'} … \\end{'+m[2]+'}','Environments must close in order with the same name. Change one of them so they match — probably \\end{'+top.env+'}.');
+          stack.push(top);stack.pop();
+        }
+      }
+    }
+    for(const s of stack)add(s.idx,'error','\\begin{'+s.env+'} is never closed','Add \\end{'+s.env+'} where the environment should finish.');
+  }
+
+  /* 4 ─ math-only commands used in text mode */
+  {
+    const re=/\\([a-zA-Z]+)/g;let m;const seen=new Set();
+    while((m=re.exec(code))){
+      if(MATH_ONLY.includes(m[1])&&!inMath(m.index)&&!seen.has(m[1])){
+        seen.add(m[1]);
+        add(m.index,'warn','\\'+m[1]+' used outside math mode','This command only works between $…$ or in an equation. Wrap it like $\\'+m[1]+'…$.');
+      }
+    }
+  }
+
+  /* 5 ─ ^ and _ outside math */
+  {
+    for(let i=0;i<code.length;i++){
+      const c=code[i];
+      if((c==='^'||c==='_')&&code[i-1]!=='\\'&&!inMath(i)){
+        add(i,'warn','“'+c+'” outside math mode','Superscripts (^) and subscripts (_) only work in math mode. Write $x'+c+'2$, or escape it as \\'+c+' for a literal character.');
+        break;
+      }
+    }
+  }
+
+  /* 6 ─ unresolved references */
+  {
+    const labels=new Set();let m;const lr=/\\label\{([^}]*)\}/g;
+    while((m=lr.exec(code)))labels.add(m[1]);
+    const rr=/\\ref\{([^}]*)\}/g;
+    while((m=rr.exec(code))){
+      if(!labels.has(m[1]))add(m.index,'warn','\\ref{'+m[1]+'} points to a label that doesn’t exist','Add \\label{'+m[1]+'} to the equation, figure, or section you want to reference.');
+    }
+  }
+
+  /* 7 ─ structure tips */
+  if(/\\begin\{document\}/.test(code)&&!/\\documentclass/.test(code))
+    add(0,'error','Missing \\documentclass','Every LaTeX file starts with a class, e.g. \\documentclass{article} on line 1.');
+  if(/\\documentclass/.test(code)&&!/\\begin\{document\}/.test(code))
+    add(0,'error','Missing \\begin{document}','Content goes between \\begin{document} and \\end{document}.');
+  {
+    const m=/\\item\b/g.exec(code);
+    if(m&&!/\\begin\{(itemize|enumerate|description)\}/.test(code))
+      add(m.index,'warn','\\item outside a list','\\item only works inside \\begin{itemize}…\\end{itemize} or \\begin{enumerate}…\\end{enumerate}.');
+  }
+  {
+    const m=code.match(/\\maketitle/);
+    if(m&&!/\\title\{/.test(code))
+      add(m.index,'tip','\\maketitle without a \\title','Add \\title{…} (and optionally \\author{…}, \\date{…}) in the preamble so \\maketitle has something to show.');
+  }
+  {let m;const fr=/\\frac\{\s*\}/g;
+    while((m=fr.exec(code)))add(m.index,'warn','Empty \\frac argument','\\frac needs two arguments: \\frac{numerator}{denominator}.');
+  }
+
+  issues.sort((a,b)=>(a.idx||0)-(b.idx||0));
+  return issues.slice(0,50);
+}
+
+/* ═══════════ Magic Math — English → LaTeX (rule-based) ═══════════ */
+const GREEK_WORDS=['alpha','beta','gamma','delta','epsilon','zeta','eta','theta','iota','kappa','lambda','mu','nu','xi','rho','sigma','tau','phi','chi','psi','omega','pi'];
+function nl2latex(text){
+  let s=' '+text.trim().toLowerCase().replace(/\s+/g,' ')+' ';
+  const R=[
+    [/\bthe limit as (\w+) (?:approaches|goes to|tends to) ([\w\\]+) of\b/g,'\\lim_{$1 \\to $2}'],
+    [/\blimit as (\w+) (?:approaches|goes to|tends to) ([\w\\]+) of\b/g,'\\lim_{$1 \\to $2}'],
+    [/\b(?:the )?derivative of (.+?) with respect to (\w+)/g,'\\frac{d}{d$2}\\left($1\\right)'],
+    [/\b(?:the )?partial derivative of (.+?) with respect to (\w+)/g,'\\frac{\\partial}{\\partial $2}\\left($1\\right)'],
+    [/\b(?:the )?(?:integral|antiderivative) from ([\w\\-]+) to ([\w\\-]+) of\b/g,'\\int_{$1}^{$2}'],
+    [/\b(?:the )?integral of\b/g,'\\int'],
+    [/\b(?:the )?sum from (\w+) ?(?:=|equals) ?([\w\\-]+) to ([\w\\-]+) of\b/g,'\\sum_{$1=$2}^{$3}'],
+    [/\b(?:the )?sum over (\w+) of\b/g,'\\sum_{$1}'],
+    [/\b(?:the )?product from (\w+) ?(?:=|equals) ?([\w\\-]+) to ([\w\\-]+) of\b/g,'\\prod_{$1=$2}^{$3}'],
+    [/\b(?:the )?(?:square root|sqrt) of \(([^)]+)\)/g,'\\sqrt{$1}'],
+    [/\b(?:the )?(?:square root|sqrt) of ([\w\\^{}+\-* ]+?)(?= (?:is|equals|plus|minus|times|over|divided|d[a-z]\b)|[,.]| $)/g,'\\sqrt{$1}'],
+    [/\bcube root of (\w+)/g,'\\sqrt[3]{$1}'],
+    [/\be to the (?:power of )?(minus |negative )?([\w\\^{} ]+?)(?= (?:is|equals|plus|minus|times|over|divided|d[a-z]\b)|[,.]| $)/g,(m,neg,p)=>'e^{'+(neg?'-':'')+p.trim()+'}'],
+    [/\b(\w+) to the (?:power of )?(\w+)(?: power)?\b/g,'$1^{$2}'],
+    [/\b(\w+|\})\s+squared\b/g,'$1^2'],
+    [/\b(\w+|\})\s+cubed\b/g,'$1^3'],
+    [/\b(\w+) sub (\w+)\b/g,'$1_{$2}'],
+    [/\b(\w+) naught\b/g,'$1_0'],
+    [/\b([\w\\^{}]+) over ([\w\\^{}]+)\b/g,'\\frac{$1}{$2}'],
+    [/\b([\w\\^{}]+) divided by ([\w\\^{}]+)\b/g,'\\frac{$1}{$2}'],
+    [/\bsine of\b/g,'\\sin'],[/\bcosine of\b/g,'\\cos'],[/\btangent of\b/g,'\\tan'],
+    [/\bsin of\b/g,'\\sin'],[/\bcos of\b/g,'\\cos'],[/\btan of\b/g,'\\tan'],
+    [/\bnatural log(?:arithm)? of\b/g,'\\ln'],[/\blog(?:arithm)? of\b/g,'\\log'],
+    [/\bplus or minus\b/g,'\\pm'],
+    [/\bless than or equal to\b/g,'\\leq'],[/\bgreater than or equal to\b/g,'\\geq'],
+    [/\bless than\b/g,'<'],[/\bgreater than\b/g,'>'],
+    [/\bnot equal(?:s)?(?: to)?\b/g,'\\neq'],
+    [/\bapproximately(?: equal to)?\b/g,'\\approx'],[/\bapprox\b/g,'\\approx'],
+    [/\bis proportional to\b/g,'\\propto'],
+    [/\b(?:is an element of|belongs to|is in)\b/g,'\\in'],
+    [/\bfor all\b/g,'\\forall'],[/\bthere exists\b/g,'\\exists'],
+    [/\b(?:equals|is equal to|is)\b/g,'='],
+    [/\bapproaches\b/g,'\\to'],[/\bgoes to\b/g,'\\to'],[/\bmaps to\b/g,'\\mapsto'],
+    [/\btimes\b/g,'\\times'],[/\bmultiplied by\b/g,'\\times'],[/\bdot\b/g,'\\cdot'],
+    [/\bplus\b/g,'+'],[/\bminus\b/g,'-'],[/\bnegative (\w)/g,'-$1'],
+    [/\binfinity\b/g,'\\infty'],
+    [/\bdegrees\b/g,'^{\\circ}'],
+    [/\breal numbers\b/g,'\\mathbb{R}'],[/\bintegers\b/g,'\\mathbb{Z}'],[/\bnatural numbers\b/g,'\\mathbb{N}'],
+    [/\bd([a-z]) at the end\b/g,'\\, d$1'],
+  ];
+  for(const w of GREEK_WORDS)R.push([new RegExp('\\b'+w+'\\b','g'),'\\'+w]);
+  for(const [re,rep] of R)s=s.replace(re,rep);
+  s=s.replace(/\s+/g,' ').trim();
+  s=s.replace(/(\\(?:int|sum|prod|lim)(?:_\{[^}]*\})?(?:\^\{[^}]*\})?) of\b/g,'$1');
+  s=s.replace(/ ?([\^_]) ?/g,'$1');
+  s=s.replace(/ ?([+=<>]) ?/g,' $1 ').replace(/\s+/g,' ').trim();
+  s=s.replace(/\{([^{}]*)\}/g,(m,inner)=>'{'+inner.trim().replace(/ ([+=<>]) /g,'$1')+'}');
+  return s;
+}
+
+
+/* ═══════════ editor wiring ═══════════ */
+const editor=$('#editor'),sheet=$('#sheet'),lintList=$('#lint-list'),lintSummary=$('#lint-summary'),suggest=$('#suggest'),stats=$('#stats');
+let lintIssues=[];
+
+function insertAtCursor(text,caretOffset){
+  editor.focus();
+  const s=editor.selectionStart,e=editor.selectionEnd;
+  editor.setRangeText(text,s,e,'end');
+  if(caretOffset!=null)editor.selectionStart=editor.selectionEnd=s+caretOffset;
+  refresh();
+}
+function toast(msg){
+  const t=$('#toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toast._h);toast._h=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+let refreshTimer=null;
+function refresh(){
+  clearTimeout(refreshTimer);
+  refreshTimer=setTimeout(()=>{
+    const src=editor.value;
+    try{sheet.innerHTML=renderDocument(src);}catch(e){sheet.innerHTML='<p style="color:var(--err)">Preview error: '+esc(String(e))+'</p>';}
+    lintIssues=lintDocument(src);
+    renderLint();
+    const words=(src.replace(/\\[a-zA-Z]+|[{}\\$%]/g,' ').match(/\S+/g)||[]).length;
+    stats.textContent=words+' words · '+src.split('\n').length+' lines';
+    localStorage.setItem('mytex.doc',src);
+  },250);
+}
+function renderLint(){
+  if(!lintIssues.length){
+    lintSummary.innerHTML='<span class="ok">✓ no problems found</span>';
+    lintList.innerHTML='';
+    return;
+  }
+  const errs=lintIssues.filter(i=>i.sev==='error').length;
+  lintSummary.textContent=lintIssues.length+' finding'+(lintIssues.length>1?'s':'')+(errs?' ('+errs+' would break compilation)':'');
+  lintList.innerHTML=lintIssues.map((i,n)=>
+    '<li data-n="'+n+'"><span class="sev '+i.sev+'">'+(i.sev==='error'?'✖':i.sev==='warn'?'▲':'ⓘ')+'</span>'+
+    (i.line?'<span class="where">line '+i.line+'</span>':'')+esc(i.msg)+
+    '<span class="why">'+esc(i.why)+'</span></li>').join('');
+}
+lintList.addEventListener('click',e=>{
+  const li=e.target.closest('li');if(!li)return;
+  const iss=lintIssues[+li.dataset.n];
+  if(iss&&iss.idx!=null){editor.focus();editor.selectionStart=editor.selectionEnd=iss.idx;
+    const lh=parseFloat(getComputedStyle(editor).lineHeight)||18;
+    editor.scrollTop=Math.max(0,((iss.line||1)-4)*lh);
+  }
+});
+
+/* autocomplete */
+function currentCommandPrefix(){
+  const upto=editor.value.slice(0,editor.selectionStart);
+  const m=/\\([a-zA-Z]*)$/.exec(upto);
+  return m?m[1]:null;
+}
+let matches=[];
+function updateSuggest(){
+  const p=currentCommandPrefix();
+  if(p===null||p.length===0){suggest.classList.remove('show');matches=[];return;}
+  matches=COMMANDS.filter(c=>c.c.slice(1).toLowerCase().startsWith(p.toLowerCase())).slice(0,8);
+  if(!matches.length){suggest.classList.remove('show');return;}
+  suggest.innerHTML=matches.map((m,i)=>'<button data-i="'+i+'"><b>'+esc(m.c.split('\n')[0])+'</b> '+esc(m.d)+'</button>').join('')+'<span class="hint">Tab to accept</span>';
+  suggest.classList.add('show');
+}
+function acceptSuggestion(i){
+  const m=matches[i];if(!m)return;
+  const p=currentCommandPrefix();
+  const s=editor.selectionStart;
+  editor.setRangeText(m.c,s-p.length-1,s,'end');
+  editor.selectionStart=editor.selectionEnd=s-p.length-1+m.k;
+  suggest.classList.remove('show');matches=[];
+  refresh();
+}
+suggest.addEventListener('mousedown',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  e.preventDefault();acceptSuggestion(+b.dataset.i);
+});
+
+editor.addEventListener('input',()=>{updateSuggest();refresh();});
+editor.addEventListener('click',()=>updateSuggest());
+editor.addEventListener('keydown',e=>{
+  if(e.key==='Tab'){
+    e.preventDefault();
+    if(matches.length&&suggest.classList.contains('show'))acceptSuggestion(0);
+    else insertAtCursor('  ');
+    return;
+  }
+  if(e.key==='Escape'){suggest.classList.remove('show');matches=[];return;}
+  if(e.key==='{'){e.preventDefault();insertAtCursor('{}',1);return;}
+  if(e.key==='$'){
+    const s=editor.selectionStart;
+    if(editor.value[s]==='$'){e.preventDefault();editor.selectionStart=editor.selectionEnd=s+1;return;}
+    e.preventDefault();insertAtCursor('$$',1);return;
+  }
+  if(e.key==='}'){ /* skip over auto-inserted brace */
+    const s=editor.selectionStart;
+    if(editor.value[s]==='}'){e.preventDefault();editor.selectionStart=editor.selectionEnd=s+1;return;}
+  }
+  if(e.key==='Enter'){
+    const upto=editor.value.slice(0,editor.selectionStart);
+    const line=upto.slice(upto.lastIndexOf('\n')+1);
+    const m=/\\begin\{([a-zA-Z*]+)\}\s*(\{[^}]*\})?\s*$/.exec(line);
+    if(m&&!editor.value.slice(editor.selectionStart).includes('\\end{'+m[1]+'}')){
+      e.preventDefault();
+      insertAtCursor('\n  \n\\end{'+m[1]+'}',3);
+      return;
+    }
+  }
+});
+
+/* ═══════════ dialogs ═══════════ */
+$$('[data-dialog]').forEach(b=>b.addEventListener('click',()=>$('#'+b.dataset.dialog).showModal()));
+$$('dialog [data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
+$$('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close();}));
+
+/* templates */
+const tplGrid=$('#tpl-grid');
+tplGrid.innerHTML=Object.entries(TPL).map(([name,t])=>
+  '<button data-tpl="'+esc(name)+'"><span class="t-icon">'+t.icon+'</span><b>'+esc(name)+'</b><small>'+esc(t.desc)+'</small></button>').join('');
+tplGrid.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(editor.value.trim()&&editor.value!==DEFAULT_DOC&&!confirm('Replace your current document with the “'+b.dataset.tpl+'” template?'))return;
+  editor.value=TPL[b.dataset.tpl].body;
+  $('#dlg-templates').close();refresh();toast('Template loaded');
+});
+
+/* table generator */
+const tblType=$('#tbl-type'),tblRows=$('#tbl-rows'),tblCols=$('#tbl-cols'),tblHeader=$('#tbl-header'),tblPreview=$('#tbl-preview');
+function buildTable(){
+  const r=Math.max(1,+tblRows.value||1),c=Math.max(1,+tblCols.value||1),type=tblType.value;
+  $('#tbl-header-wrap').style.display=type==='table'?'':'none';
+  let out;
+  if(type==='table'){
+    const row=n=>'  '+Array.from({length:c},(_,i)=>(n==null?'':n)+(n==null?'Cell':' '+(i+1))).join(' & ')+' \\\\';
+    const lines=['\\begin{tabular}{'+'c'.repeat(c)+'}'];
+    if(tblHeader.checked){lines.push('  '+Array.from({length:c},(_,i)=>'\\textbf{Header '+(i+1)+'}').join(' & ')+' \\\\');lines.push('  \\hline');}
+    for(let i=0;i<r;i++)lines.push('  '+Array.from({length:c},()=> ' ').join('&')+' \\\\');
+    lines.push('\\end{tabular}');
+    out=lines.join('\n');
+  }else{
+    const lines=['\\begin{'+type+'}'];
+    for(let i=0;i<r;i++)lines.push('  '+Array.from({length:c},()=>' ').join('&')+(i<r-1?' \\\\':''));
+    lines.push('\\end{'+type+'}');
+    out='\\[\n'+lines.join('\n')+'\n\\]';
+  }
+  tblPreview.textContent=out;
+  return out;
+}
+[tblType,tblRows,tblCols,tblHeader].forEach(el=>el.addEventListener('input',buildTable));
+$('#tbl-insert').addEventListener('click',()=>{insertAtCursor('\n'+buildTable()+'\n');$('#dlg-table').close();toast('Inserted');});
+buildTable();
+
+/* symbol picker */
+const symTabs=$('#sym-tabs'),symGrid=$('#sym-grid');
+let symCat=Object.keys(SYMBOLS)[0];
+function renderSymTabs(){
+  symTabs.innerHTML=Object.keys(SYMBOLS).map(k=>'<button class="'+(k===symCat?'active':'')+'" data-cat="'+esc(k)+'">'+esc(k)+'</button>').join('');
+  symGrid.innerHTML=SYMBOLS[symCat].map(([c,g])=>'<button data-cmd="'+esc(c)+'"><span class="g">'+esc(g)+'</span><small>\\'+esc(c)+'</small></button>').join('');
+}
+symTabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b){symCat=b.dataset.cat;renderSymTabs();}});
+symGrid.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  insertAtCursor('\\'+b.dataset.cmd+' ');
+  toast('\\'+b.dataset.cmd+' inserted');
+});
+renderSymTabs();
+
+/* Magic Math */
+const magicIn=$('#magic-in'),magicOut=$('#magic-out'),magicPreview=$('#magic-preview');
+const MAGIC_EXAMPLES=[
+ 'x squared plus 2x minus 1 equals 0',
+ 'the integral from 0 to infinity of e to the power of minus x squared',
+ 'the sum from n equals 1 to infinity of 1 over n squared',
+ 'the limit as x approaches 0 of sine of x over x',
+ 'a squared plus b squared equals c squared',
+ 'the derivative of x cubed with respect to x'
+];
+$('#magic-examples').innerHTML=MAGIC_EXAMPLES.map(x=>'<button>'+esc(x)+'</button>').join('');
+$('#magic-examples').addEventListener('click',e=>{const b=e.target.closest('button');if(b){magicIn.value=b.textContent;runMagic();}});
+function runMagic(){
+  const tex=magicIn.value.trim()?nl2latex(magicIn.value):'';
+  magicOut.textContent=tex?'$'+tex+'$':'';
+  magicPreview.innerHTML=tex?renderMathHTML(tex):'';
+}
+magicIn.addEventListener('input',runMagic);
+$('#magic-insert').addEventListener('click',()=>{
+  const tex=magicOut.textContent;
+  if(!tex)return;
+  insertAtCursor(tex);$('#dlg-magic').close();toast('Math inserted');
+});
+
+/* download */
+$('#btn-download').addEventListener('click',()=>{
+  const blob=new Blob([editor.value],{type:'application/x-tex'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='document.tex';a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+/* ═══════════ AI assistant (Claude, bring-your-own-key) ═══════════ */
+const AI_MODEL='claude-opus-4-8';
+const aiPanel=$('#ai-panel'),aiOut=$('#ai-out'),aiErr=$('#ai-error'),aiKey=$('#ai-key'),aiKeyStatus=$('#ai-key-status');
+$('#btn-ai').addEventListener('click',()=>{aiPanel.classList.add('open');syncKeyStatus();});
+$('#ai-close').addEventListener('click',()=>aiPanel.classList.remove('open'));
+function getKey(){return localStorage.getItem('mytex.apiKey')||'';}
+function syncKeyStatus(){
+  const k=getKey();
+  aiKeyStatus.textContent=k?'✓ key saved in this browser ('+k.slice(0,10)+'…)':'';
+  if(k&&!aiKey.value)aiKey.placeholder='key saved — paste a new one to replace';
+}
+$('#ai-save-key').addEventListener('click',()=>{
+  const v=aiKey.value.trim();
+  if(!v){localStorage.removeItem('mytex.apiKey');syncKeyStatus();toast('Key removed');return;}
+  localStorage.setItem('mytex.apiKey',v);aiKey.value='';syncKeyStatus();toast('Key saved locally');
+});
+
+async function callClaude({system,user,onText}){
+  const key=getKey();
+  if(!key)throw new Error('No API key saved. Paste your Anthropic API key above (get one at console.anthropic.com).');
+  const resp=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{
+      'content-type':'application/json',
+      'x-api-key':key,
+      'anthropic-version':'2023-06-01',
+      'anthropic-dangerous-direct-browser-access':'true'
+    },
+    body:JSON.stringify({
+      model:AI_MODEL,
+      max_tokens:8192,
+      stream:true,
+      system,
+      messages:[{role:'user',content:user}]
+    })
+  });
+  if(!resp.ok){
+    let msg='HTTP '+resp.status;
+    try{const j=await resp.json();msg=(j.error&&j.error.message)||msg;}catch(e){}
+    if(resp.status===401)msg+='\nYour API key looks invalid — check it at console.anthropic.com.';
+    if(resp.status===429)msg+='\nRate limited — wait a moment and try again.';
+    throw new Error(msg);
+  }
+  const reader=resp.body.getReader(),dec=new TextDecoder();
+  let buf='',full='';
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    buf+=dec.decode(value,{stream:true});
+    let idx;
+    while((idx=buf.indexOf('\n\n'))>=0){
+      const chunk=buf.slice(0,idx);buf=buf.slice(idx+2);
+      for(const line of chunk.split('\n')){
+        if(!line.startsWith('data:'))continue;
+        const d=line.slice(5).trim();
+        if(!d)continue;
+        let ev;try{ev=JSON.parse(d);}catch(e){continue;}
+        if(ev.type==='content_block_delta'&&ev.delta&&ev.delta.type==='text_delta'){full+=ev.delta.text;onText(ev.delta.text);}
+        if(ev.type==='error')throw new Error(ev.error&&ev.error.message||'stream error');
+      }
+    }
+  }
+  return full;
+}
+
+const AI_SYSTEM='You are MyTeX AI, an expert LaTeX assistant inside a browser-based LaTeX editor used mostly by students. Be concise and practical. When you produce LaTeX, wrap it in a ```latex code block. When fixing a document, return the complete corrected document in one code block, followed by a short bullet list of what you changed and why.';
+
+function selectedText(){return editor.value.slice(editor.selectionStart,editor.selectionEnd);}
+let aiBusy=false;
+$$('#ai-actions [data-ai]').forEach(btn=>btn.addEventListener('click',async()=>{
+  if(aiBusy)return;
+  const action=btn.dataset.ai;
+  let user;
+  if(action==='fix'){
+    const findings=lintIssues.map(i=>'- line '+i.line+': '+i.msg).join('\n')||'(no linter findings — please still review for correctness)';
+    user='Here is my LaTeX document:\n\n```latex\n'+editor.value+'\n```\n\nMyTeX\'s built-in checker found:\n'+findings+'\n\nPlease fix every problem and return the full corrected document.';
+  }else if(action==='explain'){
+    const sel=selectedText();
+    if(!sel){aiErr.textContent='Select some LaTeX in the editor first.';return;}
+    user='Explain what this LaTeX does, line by line, for a student:\n\n```latex\n'+sel+'\n```';
+  }else if(action==='polish'){
+    const sel=selectedText();
+    if(!sel){aiErr.textContent='Select the prose you want polished first.';return;}
+    user='Improve the clarity and grammar of this passage from my LaTeX document. Keep all LaTeX commands intact and return only the revised passage in a ```latex block:\n\n```latex\n'+sel+'\n```';
+  }else{ /* generate */
+    const p=$('#ai-prompt').value.trim();
+    if(!p){aiErr.textContent='Describe what you want generated first.';return;}
+    user='Write LaTeX for the following. Return a snippet I can paste into an existing document (no \\documentclass unless asked):\n\n'+p;
+  }
+  aiErr.textContent='';aiOut.textContent='';$('#ai-insert-row').hidden=true;
+  aiBusy=true;btn.disabled=true;
+  try{
+    await callClaude({system:AI_SYSTEM,user,onText:t=>{aiOut.textContent+=t;aiOut.scrollTop=aiOut.scrollHeight;}});
+    $('#ai-insert-row').hidden=!aiOut.textContent.trim();
+  }catch(e){
+    aiErr.textContent=String(e.message||e);
+  }finally{
+    aiBusy=false;btn.disabled=false;
+  }
+}));
+function extractLatex(text){
+  const m=/```(?:latex|tex)?\n([\s\S]*?)```/.exec(text);
+  return m?m[1].trimEnd():text.trim();
+}
+$('#ai-insert').addEventListener('click',()=>{insertAtCursor(extractLatex(aiOut.textContent));toast('Inserted');});
+$('#ai-copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(extractLatex(aiOut.textContent));toast('Copied');}catch(e){toast('Copy failed');}
+});
+
+/* ═══════════ init ═══════════ */
+editor.value=localStorage.getItem('mytex.doc')||DEFAULT_DOC;
+refresh();
+
+</script>
+</body>
+</html>
